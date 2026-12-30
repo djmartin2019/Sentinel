@@ -12,8 +12,16 @@ const MAX_FAILS_GLOBAL = 50; // caps attackers rotating IPs
 const WINDOW_MS = 15 * 60 * 1000;
 
 type Bucket = { fails: number; resetAt: number };
-const failsByIp = new Map<string, Bucket>();
-const globalFails: Bucket = { fails: 0, resetAt: 0 };
+type LockoutState = { failsByIp: Map<string, Bucket>; globalFails: Bucket };
+
+// Kept on globalThis because Next.js can bundle this module more than once (pages and
+// client-invoked actions are separate layers). Module variables would give each copy
+// its own counters, and attackers extra guesses.
+const store = globalThis as typeof globalThis & { __sentinelPinLockout?: LockoutState };
+const { failsByIp, globalFails } = (store.__sentinelPinLockout ??= {
+  failsByIp: new Map(),
+  globalFails: { fails: 0, resetAt: 0 },
+});
 
 function liveBucket(b: Bucket | undefined, now: number): Bucket {
   if (!b || now >= b.resetAt) return { fails: 0, resetAt: now + WINDOW_MS };
