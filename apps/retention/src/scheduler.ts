@@ -1,3 +1,4 @@
+import { runHostTelemetryRetention } from "./jobs/host-rollup";
 import { runRetentionCycle } from "./jobs/retention";
 import { logger } from "./logger/logger";
 
@@ -35,6 +36,13 @@ async function runCycleSafe(): Promise<void> {
         await runRetentionCycle();
     } catch (err) {
         logger.error({ err }, "Retention cycle failed");
+    }
+
+    // Separate, so a telemetry problem can't hold up health-check retention or vice versa.
+    try {
+        await runHostTelemetryRetention();
+    } catch (err) {
+        logger.error({ err }, "Host telemetry retention failed");
     } finally {
         isRunning = false;
     }
