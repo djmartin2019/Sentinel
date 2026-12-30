@@ -137,6 +137,9 @@ model Incident {
     resolvedAt  DateTime?
     downCount   Int             @default(0)
 
+    /// Server health around startedAt, captured when the incident opens. Private: never return it without a session.
+    hostContext Json?
+
     createdAt   DateTime        @default(now())
     updatedAt   DateTime        @updatedAt
 
@@ -172,4 +175,73 @@ model TargetAlertState {
     target      MonitoredTarget @relation(fields: [targetId], references: [id], onDelete: Cascade)
     slowActive  Boolean         @default(false)
     updatedAt   DateTime        @updatedAt
+}
+
+/// One server-health reading (every ~5s, kept 48h). Null means the kernel didn't expose the metric.
+model HostSample {
+    hostId          String
+    sampledAt       DateTime
+
+    cpuPct          Float
+    cpuStealPct     Float
+    cpuIowaitPct    Float
+    corePcts        Float[]
+    load1           Float
+
+    memUsedPct      Float
+    memTotalBytes   Float
+    swapUsedPct     Float
+
+    diskUsedPct     Float
+    diskUsedBytes   Float
+    diskReadBps     Float
+    diskWriteBps    Float
+
+    netRxBps        Float?
+    netTxBps        Float?
+
+    psiCpuPct       Float?
+    psiMemPct       Float?
+    psiIoPct        Float?
+
+    uptimeSec       Float
+
+    @@id([hostId, sampledAt])
+    @@index([sampledAt])
+}
+
+/// 5-minute rollup of HostSample, kept 90 days.
+model HostSample5m {
+    hostId          String
+    bucketStart     DateTime
+    samples         Int
+
+    cpuAvg          Float
+    cpuMax          Float
+    stealAvg        Float
+    stealMax        Float
+    memAvg          Float
+    memMax          Float
+    diskUsedPct     Float
+    diskUsedBytes   Float
+
+    psiCpuAvg       Float?
+    psiCpuMax       Float?
+    psiMemAvg       Float?
+    psiMemMax       Float?
+    psiIoAvg        Float?
+    psiIoMax        Float?
+
+    @@id([hostId, bucketStart])
+    @@index([bucketStart])
+}
+
+/// Dedupe state for server alerts, so each condition notifies once until it clears.
+model HostAlertState {
+    hostId      String
+    alert       String
+    active      Boolean     @default(false)
+    updatedAt   DateTime    @updatedAt
+
+    @@id([hostId, alert])
 }
