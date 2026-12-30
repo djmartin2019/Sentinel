@@ -87,13 +87,28 @@ function isValidSubscription(sub: unknown): sub is SerializedSubscription {
   );
 }
 
-function configureVapid(): boolean {
+/** web-push requires a mailto: or https: URL; accept a bare email too. */
+function normalizeVapidSubject(raw: string | undefined): string | null {
+  const value = raw?.trim();
+  if (!value) return null;
+  if (/^(mailto:|https:\/\/)/i.test(value)) return value;
+  if (/^[^\s@]+@[^\s@]+$/.test(value)) return `mailto:${value}`;
+  return value;
+}
+
+/** Returns an error message if VAPID config is missing or invalid. */
+function configureVapid(): string | null {
   const pub = process.env.VAPID_PUBLIC_KEY?.trim();
   const priv = process.env.VAPID_PRIVATE_KEY?.trim();
-  const subject = process.env.VAPID_SUBJECT?.trim();
-  if (!pub || !priv || !subject) return false;
-  webpush.setVapidDetails(subject, pub, priv);
-  return true;
+  const subject = normalizeVapidSubject(process.env.VAPID_SUBJECT);
+  if (!pub || !priv || !subject) return 'VAPID keys are not configured on the server.';
+  try {
+    webpush.setVapidDetails(subject, pub, priv);
+    return null;
+  } catch (err) {
+    console.error('Invalid VAPID configuration', err);
+    return 'Server VAPID configuration is invalid (check VAPID_SUBJECT and keys).';
+  }
 }
 
 /**
@@ -158,9 +173,8 @@ export async function unsubscribeFromAlerts(endpoint: string): Promise<Result> {
 
 /** Sends a test alert to one already-registered device only. */
 export async function sendTestAlert(endpoint: string): Promise<Result> {
-  if (!configureVapid()) {
-    return { ok: false, error: 'VAPID keys are not configured on the server.' };
-  }
+  const vapidError = configureVapid();
+  if (vapidError) return { ok: false, error: vapidError };
   const sub = await prisma.pushSubscription.findUnique({ where: { endpoint } });
   if (!sub) return { ok: false, error: 'This device is not subscribed.' };
 
@@ -185,6 +199,7 @@ export async function sendTestAlert(endpoint: string): Promise<Result> {
       await prisma.pushSubscription.delete({ where: { id: sub.id } }).catch(() => {});
       return { ok: false, error: 'Subscription expired. Disable and re-enable alerts.' };
     }
+    console.error('Test push failed', err);
     return { ok: false, error: 'Push service rejected the test message.' };
   }
 }

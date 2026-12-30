@@ -25,7 +25,13 @@ function ensureConfigured(): boolean {
         configured = false;
         return false;
     }
-    webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
+    try {
+        webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
+    } catch (err) {
+        logger.error({ err }, "Push notifications disabled: invalid VAPID configuration");
+        configured = false;
+        return false;
+    }
     configured = true;
     return true;
 }
