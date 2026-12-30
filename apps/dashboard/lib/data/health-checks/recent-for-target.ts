@@ -3,7 +3,7 @@ import type { HealthCheck, MonitoredTarget } from "../../types";
 
 import { mapTargetRow } from "../util/data-utils";
 
-import { THIRTY_DAYS_MS } from "../shared/constants";
+import { RECENT_CHECKS_LIMIT, THIRTY_DAYS_MS } from "../shared/constants";
 import { loadUptimePercentForTarget } from "./uptime-percent-rollup";
 
 export async function getTargetById(
@@ -15,7 +15,7 @@ export async function getTargetById(
     include: {
       checks: {
         orderBy: { checkedAt: "desc" },
-        take: 50,
+        take: RECENT_CHECKS_LIMIT,
       },
     },
   });

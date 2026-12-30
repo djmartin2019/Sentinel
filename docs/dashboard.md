@@ -114,7 +114,7 @@ Main data module (`@/lib/data`). Public exports from `index.ts`:
 |----------|---------|
 | `getOverviewPageData()` | Bundled overview payload |
 | `getTargetsWithStatus()` | Targets + latest check + 30d uptime % |
-| `getTargetById()` | Detail page + last 50 checks |
+| `getTargetById()` | Detail page + last 100 checks (shown 10 per page) |
 | `getLatencyTimeSeries()` | 60m chart points |
 | `getUptimeTimeSeries()` | 30d daily uptime % |
 | `getActiveIncidents()` / `getRecentIncidents()` | Derived incidents |
