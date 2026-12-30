@@ -2,13 +2,9 @@ import { prisma } from "../../db";
 
 import type { UptimeDayRow, UptimeDataPoint } from "../../types";
 
-import { computeUptimePercentFromCounts } from "../util/data-utils";
+import { computeUptimePercentFromCounts, formatUtcDayLabel } from "../util/data-utils";
 
 import { THIRTY_DAYS_MS } from "../shared/constants";
-
-function formatDateLabel(date: Date): string {
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
 
 export async function queryUptimeByDay(
   since: Date,
@@ -47,7 +43,7 @@ export function buildUptimeSeries(
     const up = Number(row.up_count);
     const total = Number(row.total);
     return {
-      date: formatDateLabel(row.day),
+      date: formatUtcDayLabel(row.day),
       uptime: computeUptimePercentFromCounts(up, total),
     };
   });

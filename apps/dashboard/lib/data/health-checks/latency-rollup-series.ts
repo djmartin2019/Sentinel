@@ -8,6 +8,7 @@ import {
   LATENCY_RANGE_MS,
   resolveLatencySource,
 } from "../../types";
+import { formatUtcDayLabel } from "../util/data-utils";
 
 type LatencyRollupSource = ReturnType<typeof resolveLatencySource>;
 
@@ -40,10 +41,7 @@ export function formatBucketLabel(
     });
   }
 
-  return date.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
+  return formatUtcDayLabel(date);
 }
 
 export function buildLatencySeriesFromRollups(

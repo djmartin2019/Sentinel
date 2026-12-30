@@ -71,3 +71,12 @@ export function percentile(sorted: number[], p: number): number {
   );
   return sorted[idx]!;
 }
+
+/** Daily buckets start at UTC midnight, so label them in UTC, not the server's timezone. */
+export function formatUtcDayLabel(date: Date): string {
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
