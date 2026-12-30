@@ -80,7 +80,7 @@ Deploy path on VPS: `/var/www/sentinel` (see [deployment.md](./deployment.md)).
   +--------------------------------------------------+
 ```
 
-- **Published on host:** dashboard `3010`, API `4010`
+- **Published on host loopback only:** dashboard `127.0.0.1:3010`, API `127.0.0.1:4010` (Docker port rules can bypass `ufw`, so never publish on all interfaces)
 - **Internal only:** Postgres, checker (and future collector on `50051`)
 - Apache should proxy **only** dashboard and API — not Postgres or the checker
 

@@ -84,7 +84,7 @@ services:
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       ALERTS_PIN: ${ALERTS_PIN:-}
     ports:
-      - "3010:3010"
+      - "127.0.0.1:3010:3010"
     networks:
       - sentinel-internal
     depends_on:
@@ -106,7 +106,7 @@ services:
       NODE_ENV: production
       PORT: 4010
     ports:
-      - "4010:4010"
+      - "127.0.0.1:4010:4010"
     networks:
       - sentinel-internal
     healthcheck:
