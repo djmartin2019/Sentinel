@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Radio,
   AlertTriangle,
+  Server,
   ChevronLeft,
   Zap,
   X,
@@ -18,6 +19,7 @@ const navItems = [
   { label: 'Overview', href: '/', icon: LayoutDashboard },
   { label: 'Targets', href: '/targets', icon: Radio },
   { label: 'Incidents', href: '/incidents', icon: AlertTriangle },
+  { label: 'Server', href: '/server', icon: Server },
 ];
 
 export default function Sidebar({ systemStatus }: { systemStatus?: ReactNode }) {

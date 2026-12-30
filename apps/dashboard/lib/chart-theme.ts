@@ -9,6 +9,11 @@ export const chartTheme = {
   up: "#22c55e",
   degraded: "#f59e0b",
   down: "#ef4444",
+  // Server charts. Validated together for color-blind separation on the card surface;
+  // the brand blue/purple pair above is too close to tell apart as separate series.
+  cpu: "#1590e0",
+  memory: "#d97706",
+  disk: "#9d7bff",
 } as const;
 
 export const axisTick = {

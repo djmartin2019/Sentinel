@@ -1,6 +1,8 @@
 import { CheckCircle, AlertOctagon, AlertTriangle, Info } from "lucide-react";
 import Header from "@/components/layout/Header";
 import { SeverityBadge } from "@/components/status/StatusPill";
+import HostContextLine from "@/components/server/HostContextLine";
+import { getIncidentHostContext } from "@/lib/data/server/private";
 import { getActiveIncidents, getRecentIncidents } from "@/lib/data";
 import { formatRelativeTime, cn } from "@/lib/utils";
 import type { IncidentSeverity } from "@/lib/types";
@@ -24,6 +26,10 @@ export default async function IncidentsPage() {
     getActiveIncidents(),
     getRecentIncidents(),
   ]);
+  // Null without a session, so visitors never see server detail here.
+  const hostContext = await getIncidentHostContext(
+    [...active, ...resolved].map((i) => i.id),
+  );
 
   return (
     <>
@@ -40,6 +46,7 @@ export default async function IncidentsPage() {
             <div className="space-y-3">
               {active.map((incident) => {
                 const Icon = severityIcon[incident.severity];
+                const peak = hostContext?.get(incident.id);
                 return (
                   <div
                     key={incident.id}
@@ -80,6 +87,7 @@ export default async function IncidentsPage() {
                           </span>
                           <span className="text-status-down">Ongoing</span>
                         </div>
+                        {peak && <HostContextLine peak={peak} />}
                       </div>
                     </div>
                   </div>
@@ -105,7 +113,9 @@ export default async function IncidentsPage() {
             </p>
           ) : (
             <div className="card overflow-hidden divide-y divide-border/50">
-              {resolved.map((incident) => (
+              {resolved.map((incident) => {
+                const peak = hostContext?.get(incident.id);
+                return (
                 <div
                   key={incident.id}
                   className="flex items-start gap-3 px-4 py-3 hover:bg-white/[0.025] transition-colors"
@@ -138,9 +148,11 @@ export default async function IncidentsPage() {
                         </span>
                       )}
                     </div>
+                    {peak && <HostContextLine peak={peak} />}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
