@@ -5,6 +5,7 @@ import {
     RECENT_CHECKS_LOOKBACK,
     THIRTY_DAYS_MS,
 } from "./constants";
+import { captureHostContext } from "../host/incident-context";
 import { formatDuration, notify } from "../notifications/push";
 import {
     buildIncidentDescription,
@@ -50,6 +51,7 @@ export async function reconcileIncidentForTarget(
                     description: buildIncidentDescription(consecutiveDown),
                     startedAt,
                     downCount: consecutiveDown,
+                    hostContext: await captureHostContext(startedAt),
                 },
             });
 
