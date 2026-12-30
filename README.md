@@ -6,7 +6,7 @@ Lightweight self-hosted uptime monitoring: HTTP health checks, a Postgres-backed
 
 **Planned:** alerts/notifications, full REST API surface.
 
-> Host telemetry (`apps/agent` + `apps/collector`) is **dormant and off the roadmap**. The code and `TelemetryMetric` table remain, but the dashboard no longer surfaces telemetry.
+**Server health (optional):** an unprivileged agent reports CPU, memory, disk and pressure. Visitors see a delayed summary at `/server`; live detail, outage context and a disk forecast need a PIN. See [docs/agent.md](docs/agent.md).
 
 ---
 
@@ -69,8 +69,8 @@ sentinel/
 │   ├── dashboard/        # Next.js UI (production: port 3010)
 │   ├── api/              # Express API (scaffold, port 4010)
 │   ├── retention/        # Rollup + pruning worker
-│   ├── collector/        # (dormant) gRPC telemetry server
-│   └── agent/            # (dormant) host metrics client
+│   ├── collector/        # Receives and validates server health samples
+│   └── agent/            # Measures server health (read-only, no privileges)
 ├── prisma/
 │   ├── schema.prisma
 │   ├── migrations/
@@ -93,8 +93,8 @@ sentinel/
 | [docs/deployment.md](docs/deployment.md)     | VPS deploy, `.env`, Apache, troubleshooting         |
 | [docs/dashboard.md](docs/dashboard.md)       | Pages, queries, UI, mobile layout                   |
 | [docs/checker.md](docs/checker.md)           | Scheduler, HTTP checks, Docker worker               |
-| [docs/agent.md](docs/agent.md)               | (dormant) telemetry agent                           |
-| [docs/collector.md](docs/collector.md)       | (dormant) telemetry collector                       |
+| [docs/agent.md](docs/agent.md)               | Server health agent: what it reads, hardening       |
+| [docs/collector.md](docs/collector.md)       | Telemetry collector: checks and network rules       |
 | [docs/database.md](docs/database.md)         | Prisma schema, migrations, indexes, seeding         |
 
 ---

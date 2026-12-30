@@ -57,7 +57,7 @@ Use a password without URL-breaking characters (`@`, `:`, `#`, `?`), or URL-enco
 3. Run `prisma migrate deploy` via the migrate container
 4. Run idempotent seed [`prisma/seed/monitored-targets.sql`](../prisma/seed/monitored-targets.sql) (skips existing URLs)
 5. Run idempotent incident backfill via the backfill container (skips targets that already have incidents; set `SKIP_BACKFILL=1` to skip)
-6. Recreate and start `dashboard`, `api`, `checker`, and `retention`
+6. Recreate and start `dashboard`, `api`, `checker`, and `retention` (plus `collector` and `agent` when `TELEMETRY_TOKEN` is set)
 7. Prune unused Docker images and build cache (`docker system prune -af` + `docker builder prune -af`; **does not** remove volumes, so Postgres data is kept). Set `SKIP_DOCKER_PRUNE=1` to skip.
 
 **One-time aggregate backfill** (after the rollup migration): run manually with [`./scripts/backfill-healthcheck-aggregates.sh`](../scripts/backfill-healthcheck-aggregates.sh). See [database-rollups.md](./database-rollups.md#historical-aggregate-backfill). Not included in `./update.sh`.
@@ -66,9 +66,10 @@ Use a password without URL-breaking characters (`@`, `:`, `#`, `?`), or URL-enco
 
 | Service | Host port | Notes |
 |---------|-----------|--------|
-| dashboard | `3010` | Next.js production (`next build` + `next start`) |
-| api | `4010` | Express; `/health` |
-| checker | — | Internal worker only |
+| dashboard | `127.0.0.1:3010` | Next.js production (`next build` + `next start`) |
+| api | `127.0.0.1:4010` | Express; `/health` |
+| checker, retention | — | Internal workers only |
+| collector, agent | — | Optional; only run when `TELEMETRY_TOKEN` is set |
 | postgres | — | Internal; data in volume `sentinel-prod_postgres_data` |
 
 ## Apache
@@ -139,6 +140,40 @@ Notes:
 - If the VAPID vars are missing, the checker logs one warning and runs normally without alerts.
 - Changing VAPID keys invalidates all existing subscriptions — re-enable alerts on each device.
 - Expired subscriptions are deleted automatically the next time a send returns 404/410.
+
+## Server health telemetry
+
+Off by default. To turn it on, add two different secrets to `.env`, then run `./build.sh`:
+
+```bash
+echo "TELEMETRY_TOKEN=$(openssl rand -hex 32)" >> .env
+echo "SESSION_SECRET=$(openssl rand -hex 32)" >> .env
+```
+
+(If the lines already exist, edit them instead of adding duplicates.)
+
+`ALERTS_PIN` unlocks the live view, so use 10+ characters: the lockout slows guessing down but can't protect a 4-digit PIN for long.
+
+Check it after about 10 minutes:
+
+```bash
+docker compose -f docker-compose.prod.yml --profile telemetry logs --tail 20 agent collector
+free -m; df -h /var/www/sentinel; uptime     # compare with /server
+cat /proc/pressure/memory                    # missing? the kernel doesn't report pressure
+```
+
+From **another machine**, confirm the app ports are closed. Both should fail:
+
+```bash
+curl -m 5 http://<server-ip>:3010/
+curl -m 5 http://<server-ip>:4010/health
+```
+
+Alerts (sent to devices with push enabled): disk at 85% and 95%, memory above 90% for 5 minutes, and no readings for 3 minutes. Each fires once until it clears.
+
+**Sentinel can't tell you its own server is down**, because the alerts run on it. Use an outside heartbeat or uptime service for that.
+
+To turn it off, empty `TELEMETRY_TOKEN` and run `./update.sh`.
 
 ## Troubleshooting
 

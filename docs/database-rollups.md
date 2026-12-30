@@ -58,7 +58,7 @@ erDiagram
 | `MonitoredTarget` | URLs that Sentinel checks. | Read by checker and dashboard. |
 | `HealthCheck` | Raw result for every target check. | Appended by checker; queried by dashboard for latest state, charts, and uptime. |
 | `Incident` | Stored incident records for target outages. | Queried by dashboard incident views. |
-| `TelemetryMetric` | Host or agent metrics from the telemetry pipeline. | Written by collector; not part of health-check rollups yet. |
+| `TelemetryMetric` | Unused, from an earlier design. | Server health is in `HostSample`; see [database.md](./database.md). |
 
 ### Relationships
 

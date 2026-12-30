@@ -90,21 +90,21 @@ enum CheckStatus {
 
 Maps to a native Postgres `ENUM` type.
 
-### `TelemetryMetric`
+### `HostSample`, `HostSample5m`, `HostAlertState`
 
-Host metrics from the telemetry pipeline (written by the **collector**, not the checker).
+Server health, written by the **collector**, rolled up by **retention**, and read by the dashboard and checker.
 
-| Column | Postgres type | Notes |
-|---|---|---|
-| `id` | `TEXT` (PK) | CUID |
-| `agentId` | `TEXT` | From agent env / proto |
-| `metricType` | `TEXT` | e.g. `cpu` |
-| `value` | `DOUBLE PRECISION` | Metric value |
-| `recordedAt` | `TIMESTAMP` | Agent timestamp at collection |
+| Table | Key | Kept |
+|-------|-----|------|
+| `HostSample` | `(hostId, sampledAt)`, about every 5s | 48 hours |
+| `HostSample5m` | `(hostId, bucketStart)`, averages and peaks | 90 days |
+| `HostAlertState` | `(hostId, alert)`, so each alert fires once | — |
 
-Index: `(agentId, metricType, recordedAt)`.
+A null pressure or network value means the kernel didn't expose it. `Incident.hostContext` holds the server's peak load around the start of an outage. It is private: don't return it without a session.
 
-See [agent.md](./agent.md) and [collector.md](./collector.md) for ingest flow. The dashboard does not read this table yet.
+`TelemetryMetric` is an unused table from an earlier design.
+
+See [agent.md](./agent.md) and [collector.md](./collector.md) for how data gets in.
 
 ---
 

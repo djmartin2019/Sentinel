@@ -34,6 +34,8 @@ apps/dashboard/
 │   ├── globals.css               # @theme design tokens
 │   ├── targets/page.tsx
 │   ├── incidents/page.tsx
+│   ├── server/page.tsx           # Public summary, or live detail with a session
+│   ├── api/server/live/route.ts  # Live polling (401 without a session)
 │   └── target/[id]/page.tsx
 ├── components/
 │   ├── layout/
@@ -47,6 +49,7 @@ apps/dashboard/
 │   └── status/                   # StatusPill, SeverityBadge
 └── lib/
     ├── db.ts                     # Prisma singleton (server-only)
+    ├── auth/                     # PIN check + lockout, signed session cookie
     ├── data/                     # Server-side data loading (by domain)
     │   ├── index.ts              # Public exports for pages
     │   ├── overview/load.ts      # getOverviewPageData bundle
@@ -54,7 +57,6 @@ apps/dashboard/
     │   ├── incidents/detect.ts
     │   ├── activity/recent.ts
     │   └── health-checks/        # SQL + chart series + target detail
-    ├── queries.ts                # Re-exports from data/ (deprecated shim)
     ├── types.ts                  # UI types (MonitoredTarget, Incident, …)
     └── utils.ts                  # cn, formatLatency, formatRelativeTime, …
 ```
@@ -87,6 +89,12 @@ Single loader: `getOverviewPageData()` in one `Promise.all` (no duplicate 30-day
 ### `/incidents`
 
 `getActiveIncidents()` and `getRecentIncidents()` — computed from consecutive `DOWN` checks.
+
+### `/server`
+
+Anonymous visitors get `getPublicServerSummary()`: whole percentages from completed 5-minute buckets. With a session, the page shows live readings (polled every 5s while the tab is visible), a timeline with outages shaded, and a disk forecast.
+
+`ALERTS_PIN` unlocks it, sharing one lockout with alert enrollment. The cookie lasts 12 hours; changing the PIN or `SESSION_SECRET` ends every session. When adding server data, put it in `lib/data/server/private.ts` and check the session there. `/incidents` also shows server context when unlocked.
 
 ### `/target/[id]`
 
