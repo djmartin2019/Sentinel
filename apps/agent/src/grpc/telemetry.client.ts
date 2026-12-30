@@ -3,64 +3,55 @@ import path from "node:path";
 import * as grpc from "@grpc/grpc-js";
 import * as protoLoader from "@grpc/proto-loader";
 
-import type { MetricPayload } from "../types/telemetry.types.js";
+import type { HostSample } from "../host/types.js";
 
-const RPC_TIMEOUT_MS = Number(process.env.GRPC_RPC_TIMEOUT_MS ?? "5000");
-
-const PROTO_PATH = path.resolve(
-  process.cwd(),
-  "../../packages/proto/telemetry.proto",
-);
-
-const loaderOptions: protoLoader.Options = {
-  keepCase: false,
-  longs: String,
-  enums: String,
-  defaults: true,
-  oneofs: true,
-};
+const PROTO_PATH = path.resolve(process.cwd(), "../../packages/proto/telemetry.proto");
 
 // Load proto ONCE when this file is imported
-const packageDefinition = protoLoader.loadSync(PROTO_PATH, loaderOptions);
-const telemetryPackage = grpc.loadPackageDefinition(packageDefinition)
-  .telemetry as grpc.GrpcObject;
-const TelemetryService =
-  telemetryPackage.TelemetryService as grpc.ServiceClientConstructor;
+const packageDefinition = protoLoader.loadSync(PROTO_PATH, { keepCase: false, longs: Number });
+const TelemetryService = (
+  (grpc.loadPackageDefinition(packageDefinition).telemetry as grpc.GrpcObject).v1 as grpc.GrpcObject
+).TelemetryService as grpc.ServiceClientConstructor;
 
 export type TelemetryClient = grpc.Client & {
-  SendMetrics: (
-    request: { metrics: MetricPayload[] },
+  SendSamples: (
+    request: { samples: HostSample[] },
+    metadata: grpc.Metadata,
     options: grpc.CallOptions,
-    callback: grpc.requestCallback<{ success: boolean }>,
+    callback: grpc.requestCallback<{ accepted: number }>,
   ) => void;
 };
 
-// Call once at startup
+/**
+ * Plaintext by design: agent and collector share a private, single-host Docker network.
+ * Switch to TLS with per-host credentials before sending samples between machines.
+ */
 export function createTelemetryClient(collectorUrl: string): TelemetryClient {
   return new TelemetryService(collectorUrl, grpc.credentials.createInsecure(), {
-    "grpc.keepalive_time_ms": 10_000,
+    "grpc.keepalive_time_ms": 30_000,
     "grpc.keepalive_timeout_ms": 5_000,
-    "grpc.keepalive_permit_without_calls": 1,
+    "grpc.max_reconnect_backoff_ms": 10_000,
   }) as unknown as TelemetryClient;
 }
 
-// Reuse the same client on every tick
-export async function sendMetrics(
+export function sendSamples(
   client: TelemetryClient,
-  metrics: MetricPayload[],
-): Promise<boolean> {
-  const deadline = new Date(Date.now() + RPC_TIMEOUT_MS);
+  samples: HostSample[],
+  token: string,
+  timeoutMs: number,
+): Promise<number> {
+  const metadata = new grpc.Metadata();
+  metadata.set("authorization", `Bearer ${token}`);
+  const deadline = new Date(Date.now() + timeoutMs);
   return new Promise((resolve, reject) => {
-    client.SendMetrics({ metrics }, { deadline }, (error, response) => {
-      if (error) {
-        reject(error); // DEADLINE_EXCEEDED if timed out
-        return;
-      }
-      resolve(response?.success ?? false);
+    client.SendSamples({ samples }, metadata, { deadline }, (error, response) => {
+      if (error) reject(error);
+      else resolve(response?.accepted ?? 0);
     });
   });
 }
 
-export function closeTelemtryClient(client: TelemetryClient): void {
-  client.close();
+/** The collector will never accept this batch, so retrying it would block newer samples. */
+export function isPermanentRejection(error: unknown): boolean {
+  return (error as Partial<grpc.ServiceError>)?.code === grpc.status.INVALID_ARGUMENT;
 }

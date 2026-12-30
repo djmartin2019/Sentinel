@@ -1,83 +1,49 @@
 import { config } from "dotenv";
 import { existsSync } from "node:fs";
-import path, { resolve } from "node:path";
-
-import * as grpc from "@grpc/grpc-js";
-import * as protoLoader from "@grpc/proto-loader";
-import pino from "pino";
-
-import { handleMetrics } from "./services/telemetry.service.js";
+import { resolve } from "node:path";
 
 const rootEnv = resolve(__dirname, "../../../.env");
 if (existsSync(rootEnv)) {
-  config({ path: rootEnv });
+  config({ path: rootEnv, quiet: true });
 }
 
-const log = pino({ name: "collector", level: process.env.LOG_LEVEL ?? "info" });
+import * as grpc from "@grpc/grpc-js";
+import { PrismaClient } from "@prisma/client";
 
-const PROTO_PATH = path.resolve(
-  process.cwd(),
-  "../../packages/proto/telemetry.proto",
-);
-
-const host = process.env.GRPC_HOST ?? "0.0.0.0";
-const port = Number(process.env.GRPC_PORT ?? "50051");
-
-type MetricMessage = {
-  agentId: string;
-  metricType: string;
-  value: number;
-  timestamp: number;
-};
+import { loadEnv } from "./config/env.js";
+import { insertSamples } from "./db/samples.repository.js";
+import { createServer } from "./grpc/server.js";
+import { log } from "./logger/logger.js";
 
 async function main() {
-  const packageDefinition = protoLoader.loadSync(PROTO_PATH, {
-    keepCase: false,
-    longs: String,
-    enums: String,
-    defaults: true,
-    oneofs: true,
+  const env = loadEnv();
+  const prisma = new PrismaClient();
+  const server = createServer({
+    token: env.TELEMETRY_TOKEN,
+    save: (samples) => insertSamples(prisma, env.TELEMETRY_HOST_ID, samples),
   });
 
-  const telemetryProto = grpc.loadPackageDefinition(packageDefinition)
-    .telemetry as grpc.GrpcObject;
-
-  const server = new grpc.Server();
-
-  server.addService(
-    (telemetryProto.TelemetryService as grpc.ServiceClientConstructor).service,
-    {
-      SendMetrics: (
-        call: grpc.ServerUnaryCall<{ metrics?: MetricMessage[] }, { success: boolean }>,
-        callback: grpc.sendUnaryData<{ success: boolean }>,
-      ) => {
-        void handleMetrics(call.request.metrics ?? [])
-          .then((success) => callback(null, { success }))
-          .catch((error: unknown) => {
-            log.error({ err: error }, "SendMetrics failed");
-            callback(error as grpc.ServiceError, null);
-          });
-      },
-    },
-  );
-
-  await new Promise<void>((resolve, reject) => {
+  const port = await new Promise<number>((resolvePort, reject) => {
     server.bindAsync(
-      `${host}:${port}`,
+      `${env.GRPC_HOST}:${env.GRPC_PORT}`,
+      // Plaintext: only reachable on the private telemetry network. See docs/collector.md.
       grpc.ServerCredentials.createInsecure(),
-      (error, boundPort) => {
-        if (error) {
-          reject(error);
-          return;
-        }
-        log.info({ host, port: boundPort }, "Collector gRPC server listening");
-        resolve();
-      },
+      (error, bound) => (error ? reject(error) : resolvePort(bound)),
     );
   });
+  log.info({ port, hostId: env.TELEMETRY_HOST_ID }, "Collector listening");
+
+  for (const signal of ["SIGTERM", "SIGINT"] as const) {
+    process.on(signal, () => {
+      server.tryShutdown(() => {
+        void prisma.$disconnect().finally(() => process.exit(0));
+      });
+      setTimeout(() => process.exit(0), 5000).unref();
+    });
+  }
 }
 
-main().catch((error) => {
+main().catch((error: unknown) => {
   log.fatal({ err: error }, "Collector failed to start");
   process.exit(1);
 });

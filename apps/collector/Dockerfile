@@ -35,6 +35,8 @@ COPY --from=builder /app/packages/proto ./packages/proto
 ENV NODE_ENV=production
 WORKDIR /app/apps/collector
 
+USER node
+
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD pgrep -f "node dist/index.js" > /dev/null || exit 1
 

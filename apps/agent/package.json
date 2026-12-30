@@ -1,12 +1,13 @@
 {
   "name": "agent",
   "version": "1.0.0",
-  "description": "Host telemetry agent — collects metrics and sends them to the collector via gRPC",
+  "description": "Host telemetry agent — reads host health from /proc and sends it to the collector via gRPC",
   "main": "dist/index.js",
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "test": "tsx --test \"src/**/*.test.ts\""
   },
   "keywords": [],
   "author": "",
@@ -17,7 +18,6 @@
     "@grpc/proto-loader": "^0.8.1",
     "dotenv": "^17.4.2",
     "pino": "^10.3.1",
-    "systeminformation": "^5.31.6",
     "zod": "^4.4.3"
   },
   "devDependencies": {

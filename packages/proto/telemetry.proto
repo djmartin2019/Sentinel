@@ -1,23 +1,48 @@
 syntax = "proto3";
 
-package telemetry;
+package telemetry.v1;
 
+// Agents push samples; the collector never sends commands back.
 service TelemetryService {
-  rpc SendMetrics (MetricsRequest)
-    returns (MetricsResponse);
+  // Requires `authorization: Bearer <TELEMETRY_TOKEN>` metadata.
+  // The collector derives the host from the token, so there is no host field here.
+  rpc SendSamples (SendSamplesRequest) returns (SendSamplesResponse);
 }
 
-message Metric {
-  string agentId = 1;
-  string metricType = 2;
-  double value = 3;
-  int64  timestamp = 4;
+// Percentages are 0-100. Unset optional fields mean the kernel didn't expose the metric.
+message HostSample {
+  int64 timestamp_ms = 1;
+
+  double cpu_pct = 2;
+  double cpu_steal_pct = 3;
+  double cpu_iowait_pct = 4;
+  repeated double core_pcts = 5;
+  double load1 = 6;
+
+  double mem_used_pct = 7;
+  double mem_total_bytes = 8;
+  double swap_used_pct = 9;
+
+  double disk_used_pct = 10;
+  double disk_used_bytes = 11;
+  double disk_read_bps = 12;
+  double disk_write_bps = 13;
+
+  optional double net_rx_bps = 14;
+  optional double net_tx_bps = 15;
+
+  // Pressure stall information: share of the last 10s that work was stalled.
+  optional double psi_cpu_pct = 16;
+  optional double psi_mem_pct = 17;
+  optional double psi_io_pct = 18;
+
+  double uptime_sec = 19;
 }
 
-message MetricsRequest {
-  repeated Metric metrics = 1;
+message SendSamplesRequest {
+  repeated HostSample samples = 1;
 }
 
-message MetricsResponse {
-  bool success = 1;
+message SendSamplesResponse {
+  uint32 accepted = 1;
 }

@@ -6,7 +6,7 @@
 #   docker compose --profile telemetry up -d --build
 #
 # Collector gRPC: localhost:50051
-# Agent sends CPU metrics every METRICS_INTERVAL_MS (default 10s).
+# The agent samples every 5s. In Docker Desktop it reports the Linux VM, not your machine.
 
 services:
   postgres:
@@ -37,8 +37,8 @@ services:
       dockerfile: apps/collector/Dockerfile
     environment:
       NODE_ENV: production
-      GRPC_HOST: 0.0.0.0
-      GRPC_PORT: 50051
+      TELEMETRY_TOKEN: ${TELEMETRY_TOKEN:-local-development-only-token-not-secret}
+      TELEMETRY_HOST_ID: dev
       DATABASE_URL: postgresql://sentinel:sentinel@postgres:5432/sentinel?schema=public
       LOG_LEVEL: info
     ports:
@@ -55,10 +55,13 @@ services:
       dockerfile: apps/agent/Dockerfile
     environment:
       NODE_ENV: production
-      AGENT_ID: docker-agent-1
       COLLECTOR_GRPC_URL: collector:50051
-      METRICS_INTERVAL_MS: 10000
+      TELEMETRY_TOKEN: ${TELEMETRY_TOKEN:-local-development-only-token-not-secret}
       LOG_LEVEL: info
+    volumes:
+      - /sys/class/net:/host/sys/class/net:ro
+      - /sys/devices:/host/sys/devices:ro
+      - ./deploy/host-disk-probe:/host/disk:ro
     depends_on:
       - collector
     restart: unless-stopped

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Host telemetry agent — sends metrics to collector via gRPC (no HTTP port)
+# Host telemetry agent — sends host health to the collector via gRPC (no HTTP port)
 
 FROM node:22-alpine AS base
 RUN corepack enable && corepack prepare pnpm@10.26.0 --activate
@@ -29,6 +29,8 @@ COPY --from=builder /app/packages/proto ./packages/proto
 
 ENV NODE_ENV=production
 WORKDIR /app/apps/agent
+
+USER node
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD pgrep -f "node dist/index.js" > /dev/null || exit 1

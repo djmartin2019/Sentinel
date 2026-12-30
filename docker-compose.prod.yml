@@ -83,6 +83,7 @@ services:
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       ALERTS_PIN: ${ALERTS_PIN:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
     ports:
       - "127.0.0.1:3010:3010"
     networks:
@@ -164,28 +165,75 @@ services:
       retries: 3
       start_period: 20s
 
-  # Future gRPC telemetry collector (internal-only; not proxied by Apache).
-  # collector:
-  #   build:
-  #     context: .
-  #     dockerfile: apps/collector/Dockerfile
-  #   restart: unless-stopped
-  #   environment:
-  #     NODE_ENV: production
-  #     GRPC_PORT: 50051
-  #   expose:
-  #     - "50051"
-  #   networks:
-  #     - sentinel-internal
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
+  # ── Server health telemetry ─────────────────────────────────────────────────
+  # Off unless TELEMETRY_TOKEN is set in .env; update.sh enables these when it is.
+  # agent --(private `telemetry` network, token)--> collector --> postgres
+
+  collector:
+    profiles: ["telemetry"]
+    build:
+      context: .
+      dockerfile: apps/collector/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL}
+      TELEMETRY_TOKEN: ${TELEMETRY_TOKEN:-}
+      TELEMETRY_HOST_ID: ${TELEMETRY_HOST_ID:-vps}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    # Never publish 50051: traffic is plaintext and must stay on the private network.
+    networks:
+      - sentinel-internal
+      - telemetry
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 100
+
+  agent:
+    profiles: ["telemetry"]
+    build:
+      context: .
+      dockerfile: apps/agent/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      COLLECTOR_GRPC_URL: collector:50051
+      TELEMETRY_TOKEN: ${TELEMETRY_TOKEN:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    # Only the internal network: no internet, no Postgres.
+    networks:
+      - telemetry
+    depends_on:
+      - collector
+    # Host CPU, memory, load, pressure and disk I/O come from the container's own /proc.
+    # Do not add the Docker socket, the host root, privileged mode or host networking.
+    volumes:
+      - /sys/class/net:/host/sys/class/net:ro
+      - /sys/devices:/host/sys/devices:ro
+      - ./deploy/host-disk-probe:/host/disk:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 50
 
 networks:
   # Shared bridge: service DNS names (postgres, api, dashboard) replace localhost in containers.
   # Apache on the host proxies to published ports 3010/4010 only — not to checker/postgres.
   sentinel-internal:
     driver: bridge
+  # Agent ↔ collector only. `internal` means no route to the internet.
+  telemetry:
+    driver: bridge
+    internal: true
 
 volumes:
   postgres_data:

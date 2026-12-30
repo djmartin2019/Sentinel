@@ -28,8 +28,20 @@ compose() {
 
 [[ -f "$ENV_FILE" ]] || die "Missing $ENV_FILE — copy .env.production.example and set secrets."
 
-info "Building production images (dashboard, api, checker, retention, migrate, backfill)..."
-compose build dashboard api checker retention migrate backfill
+env_value() { grep -E "^$1=" "$ENV_FILE" | tail -1 | cut -d= -f2- | tr -d ' "' || true; }
+
+APPS=(dashboard api checker retention)
+TELEMETRY_TOKEN_VALUE="$(env_value TELEMETRY_TOKEN)"
+if [[ ${#TELEMETRY_TOKEN_VALUE} -ge 32 ]]; then
+  APPS+=(collector agent)
+elif [[ -n "$TELEMETRY_TOKEN_VALUE" ]]; then
+  die "TELEMETRY_TOKEN must be at least 32 characters. Generate one with: openssl rand -hex 32"
+else
+  info "TELEMETRY_TOKEN not set — server health telemetry stays off."
+fi
+
+info "Building production images (${APPS[*]}, migrate, backfill)..."
+compose build "${APPS[@]}" migrate backfill
 
 info "Ensuring Postgres is running..."
 compose up -d postgres
@@ -68,7 +80,10 @@ else
 fi
 
 info "Restarting application containers with new images..."
-compose up -d --force-recreate dashboard api checker retention
+compose up -d --force-recreate "${APPS[@]}"
+if [[ -z "$TELEMETRY_TOKEN_VALUE" ]]; then
+  compose --profile telemetry rm -sf agent collector >/dev/null 2>&1 || true
+fi
 ok "Stack updated."
 
 if [[ "$SKIP_DOCKER_PRUNE" != "1" ]]; then

@@ -1,0 +1,2 @@
+Mounted read-only into the telemetry agent so it can measure free space on the
+filesystem this repo lives on. Keep it empty: the agent can read this folder.
