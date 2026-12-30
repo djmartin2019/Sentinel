@@ -49,23 +49,3 @@ export async function getTargetById(
     })),
   };
 }
-
-export async function getRecentChecks(
-  targetId: string,
-): Promise<HealthCheck[]> {
-  const checks = await prisma.healthCheck.findMany({
-    where: { targetId },
-    orderBy: { checkedAt: "desc" },
-    take: 50,
-  });
-
-  return checks.map((c) => ({
-    id: c.id,
-    targetId: c.targetId,
-    status: c.status,
-    statusCode: c.statusCode ?? undefined,
-    latencyMs: c.latencyMs ?? undefined,
-    errorMessage: c.errorMessage ?? undefined,
-    checkedAt: c.checkedAt.toISOString(),
-  }));
-}

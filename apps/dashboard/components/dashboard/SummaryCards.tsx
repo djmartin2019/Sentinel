@@ -1,4 +1,5 @@
 import { Radio, AlertTriangle, Timer, ShieldCheck } from 'lucide-react';
+import { DEGRADED_LATENCY_MS } from '@/lib/data/shared/constants';
 import { cn } from '@/lib/utils';
 import type { SummaryStats } from '@/lib/types';
 
@@ -82,7 +83,7 @@ export default function SummaryCards({ stats: s }: { stats: SummaryStats }) {
       <Card
         title="Avg latency"
         icon={Timer}
-        tone={s.avgLatencyMs >= 800 ? 'warn' : 'accent'}
+        tone={s.avgLatencyMs >= DEGRADED_LATENCY_MS ? 'warn' : 'accent'}
         value={
           <>
             {s.avgLatencyMs}

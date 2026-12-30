@@ -7,7 +7,7 @@ export {
   buildTargetsWithStatus,
   deriveSummaryStats,
 } from "./targets/list";
-export { getTargetById, getRecentChecks } from "./health-checks/recent-for-target";
+export { getTargetById } from "./health-checks/recent-for-target";
 export { getLatencyTimeSeries } from "./health-checks/latency-series";
 export { getLatencyRollupTimeSeries } from "./health-checks/latency-rollup-series";
 export { loadDailyUptimeByTarget } from "./health-checks/uptime-daily-by-target";

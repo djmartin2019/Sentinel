@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { DEGRADED_LATENCY_MS } from './data/shared/constants';
 import type { TargetStatus, IncidentSeverity } from './types';
 
 export function cn(...inputs: ClassValue[]) {
@@ -48,6 +49,6 @@ export function getSeverityColor(severity: IncidentSeverity): string {
 
 export function getLatencyColor(ms: number): string {
   if (ms < 200) return 'text-status-up';
-  if (ms < 800) return 'text-status-degraded';
+  if (ms < DEGRADED_LATENCY_MS) return 'text-status-degraded';
   return 'text-status-down';
 }

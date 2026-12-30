@@ -90,7 +90,7 @@ Single loader: `getOverviewPageData()` in one `Promise.all` (no duplicate 30-day
 
 ### `/target/[id]`
 
-`getTargetById()`, `getLatencyTimeSeries(id)`, `getUptimeTimeSeries(id)`, `getRecentChecks(id)`.
+`getTargetById()`, `getLatencyTimeSeries(id)`, `getUptimeTimeSeries(id)`.
 
 ---
 
@@ -120,8 +120,6 @@ Main data module (`@/lib/data`). Public exports from `index.ts`:
 | `getActiveIncidents()` / `getRecentIncidents()` | Derived incidents |
 | `getActivityFeed()` | Recent events |
 | `getSummaryStats()` | KPIs (calls `getTargetsWithStatus` — prefer overview bundle on `/`) |
-
-`lib/queries.ts` re-exports the same API for backward compatibility.
 
 Postgres-specific aggregates (parameterized via Prisma tagged templates):
 
